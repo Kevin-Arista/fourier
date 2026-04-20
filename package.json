@@ -1,0 +1,25 @@
+{
+  "name": "fourier",
+  "version": "1.0.0",
+  "description": "Tron-themed Spotify queue viewer and player controller",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --mac"
+  },
+                                   
+  "build": {                                                                             
+    "appId": "com.yourname.fourier",
+    "mac": {                                                                             
+      "target": ["dir", "dmg"]
+    }
+  },
+  "author": "Kevin Arista S.",
+  "dependencies": {
+    "dotenv": "^17.4.2"
+  },
+  "devDependencies": {
+    "electron": "^29.0.0",
+    "electron-builder": "^26.8.1"
+  }
+}

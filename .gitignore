@@ -1,0 +1,11 @@
+.env
+node_modules/
+dist/
+out/
+build/
+tokens.json
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+

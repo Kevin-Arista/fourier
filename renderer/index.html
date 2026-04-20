@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fourier</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ══════════ AUTH SCREEN ══════════ -->
+  <div id="auth-screen" class="auth-circle hidden">
+    <div class="grid-bg"></div>
+    <div class="auth-content">
+      <div class="tron-logo">◈</div>
+      <p class="auth-subtitle">Connect your Spotify<br>to enter the Grid.</p>
+      <button id="auth-btn" class="neon-btn">CONNECT TO SPOTIFY</button>
+    </div>
+  </div>
+
+  <!-- ══════════ PLAYER SCREEN ══════════ -->
+  <div id="player-screen" class="hidden">
+
+    <!-- Window controls — inside player-screen so no-drag overrides the drag region -->
+    <div class="window-controls">
+      <button class="ctrl-btn" id="minimize-btn" title="Minimize">─</button>
+      <button class="ctrl-btn" id="disconnect-btn" title="Disconnect Spotify">⏏</button>
+      <button class="ctrl-btn close" id="close-btn" title="Quit">✕</button>
+    </div>
+
+    <!-- Smoke canvas — sits behind everything -->
+    <canvas id="smoke-canvas"></canvas>
+
+    <!-- Outer boundary ring — encompasses smoke + disc -->
+    <div id="outer-ring"></div>
+
+    <!-- Main deck -->
+    <div class="main-deck">
+      <div class="beat-ripple"></div>
+      <div class="beat-ripple beat-ripple-2"></div>
+
+      <svg class="progress-ring" viewBox="0 0 240 240">
+        <circle class="ring-bg"   cx="120" cy="120" r="112" />
+        <circle class="ring-fill" cx="120" cy="120" r="112"
+                id="progress-ring" transform="rotate(-90 120 120)" />
+      </svg>
+
+      <div id="ring-click-overlay" class="ring-click-overlay"></div>
+
+      <div class="art-wrapper">
+        <img id="now-art" class="now-art" src="" alt="" />
+
+        <div id="volume-toast" class="volume-toast hidden">
+          <span id="volume-val">50%</span>
+        </div>
+
+        <div class="art-bottom">
+          <div id="now-title"  class="now-title">—</div>
+          <div id="now-artist" class="now-artist">—</div>
+          <div class="player-controls">
+            <button id="prev-btn"    class="play-btn">⏮</button>
+            <button id="play-btn"    class="play-btn play-main">▶</button>
+            <button id="next-btn"    class="play-btn">⏭</button>
+            <button id="karaoke-btn" class="play-btn karaoke-btn" title="Lyrics (K)">🎤</button>
+          </div>
+          <div class="time-row">
+            <span id="prog-current">0:00</span>
+            <span id="prog-total">0:00</span>
+          </div>
+          <div id="search-mode" class="search-mode hidden">
+            <input id="search-input" class="search-input" type="text"
+                   placeholder="search…" autocomplete="off" spellcheck="false" />
+          </div>
+        </div>
+
+        <!-- Karaoke overlay — inside the circle, clipped by art-wrapper -->
+        <div id="karaoke-overlay" class="hidden">
+          <div id="lyrics-display"></div>
+          <div class="karaoke-hint">K · ESC</div>
+        </div>
+      </div>
+
+      <!-- Dashboard — appears below the circle on hover -->
+      <div id="control-bar">
+        <button id="smoke-btn"    class="cb-btn" title="Smoke (S)">☁</button>
+        <button id="search-btn"   class="cb-btn" title="Search">⌕</button>
+        <button id="playlist-btn" class="cb-btn" title="Your Library">≡</button>
+      </div>
+    </div>
+
+    <!-- Overlay panel — only visible during search or playlist browse -->
+    <div id="queue-panel" class="hidden">
+      <div class="panel-top">
+        <span class="panel-title" id="panel-title"></span>
+        <button id="panel-close-btn" class="cb-btn panel-close">✕</button>
+      </div>
+      <div id="panel-search-bar" class="panel-search-bar hidden">
+        <input id="panel-search-input" class="search-input panel-search-input" type="text"
+               placeholder="search…" autocomplete="off" spellcheck="false" />
+      </div>
+      <div id="panel-content"></div>
+    </div>
+
+
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

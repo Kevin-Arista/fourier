@@ -1,0 +1,849 @@
+/* ===================== RESET & BASE ===================== */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  /* These three are updated at runtime by applyAudioFeatures() */
+  --neon:           #00f3ff;
+  --neon-rgb:       0, 243, 255;
+  --neon-glow:      rgba(0, 243, 255, 0.35);
+  --text:           #c8f7ff;
+  --text-dim:       #4a8a90;
+  /* Beat timing — overridden at runtime with actual song BPM */
+  --beat-duration:  2s;
+  --beat-half:      1s;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: 'SF Mono', 'Fira Code', 'Courier New', monospace;
+  background: transparent;
+  color: var(--text);
+  user-select: none;
+  -webkit-app-region: no-drag;
+}
+
+.hidden { display: none !important; }
+
+/* ===================== WINDOW CONTROLS ===================== */
+.window-controls {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 300;
+  display: flex;
+  gap: 6px;
+  opacity: 1;
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+  padding: 4px 8px;
+  background: rgba(0, 0, 0, 0.4);
+  border-radius: 12px;
+}
+
+.ctrl-btn {
+  background: rgba(0, 0, 0, 0.75);
+  border: 1px solid rgba(var(--neon-rgb), 0.3);
+  color: var(--text-dim);
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 9px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+.ctrl-btn:hover       { border-color: var(--neon); color: var(--neon); box-shadow: 0 0 8px var(--neon-glow); }
+.ctrl-btn.close:hover { border-color: #ff003c; color: #ff003c; box-shadow: 0 0 8px rgba(255,0,60,0.4); }
+
+/* ===================== AUTH CIRCLE ===================== */
+.auth-circle {
+  position: absolute;
+  width: 220px;
+  height: 220px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(4, 8, 12, 0.93);
+  overflow: hidden;
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  -webkit-app-region: drag;
+}
+
+.grid-bg {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0,243,255,0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,243,255,0.06) 1px, transparent 1px);
+  background-size: 32px 32px;
+  animation: gridMove 20s linear infinite;
+}
+
+@keyframes gridMove {
+  from { background-position: 0 0; }
+  to   { background-position: 0 32px; }
+}
+
+.auth-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: 14px;
+}
+
+.tron-logo {
+  font-size: 56px;
+  color: var(--neon);
+  text-shadow: 0 0 30px var(--neon), 0 0 60px var(--neon-glow);
+  animation: pulse 3s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { text-shadow: 0 0 20px var(--neon), 0 0 40px var(--neon-glow); }
+  50%       { text-shadow: 0 0 40px var(--neon), 0 0 80px var(--neon); }
+}
+
+.auth-subtitle {
+  font-size: 10px;
+  color: var(--text-dim);
+  text-align: center;
+  line-height: 1.7;
+  letter-spacing: 1px;
+}
+
+.neon-btn {
+  background: transparent;
+  border: 1px solid var(--neon);
+  color: var(--neon);
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  padding: 9px 18px;
+  border-radius: 4px;
+  cursor: pointer;
+  text-shadow: 0 0 8px var(--neon);
+  box-shadow: 0 0 12px var(--neon-glow), inset 0 0 12px rgba(var(--neon-rgb), 0.05);
+  transition: all 0.2s;
+  -webkit-app-region: no-drag;
+}
+
+.neon-btn:hover  { background: rgba(var(--neon-rgb), 0.1); box-shadow: 0 0 24px var(--neon-glow); }
+.neon-btn:active { transform: scale(0.97); }
+
+/* ===================== PLAYER LAYOUT ===================== */
+#player-screen {
+  position: absolute;
+  width: 340px;
+  height: 440px;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  -webkit-app-region: drag;
+}
+
+/* ===================== SMOKE CANVAS ===================== */
+#smoke-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  clip-path: circle(165px at 170px 206px);
+}
+
+/* ===================== OUTER RING ===================== */
+/* radius 165px, centered on the disc at (170, 206) */
+#outer-ring {
+  position: absolute;
+  width: 330px;
+  height: 330px;
+  top: 41px;
+  left: 5px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(var(--neon-rgb), 0.22);
+  box-shadow:
+    0 0 28px rgba(var(--neon-rgb), 0.07),
+    inset 0 0 28px rgba(var(--neon-rgb), 0.05);
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* ===================== CONTROL BAR ===================== */
+#control-bar {
+  position: absolute;
+  top: 248px;
+  left: 50%;
+  width: 130px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  background: rgba(2, 6, 10, 0.5);
+  border: 1px solid rgba(var(--neon-rgb), 0.12);
+  border-radius: 12px;
+  box-shadow: none;
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+  pointer-events: auto;
+  transition: border-color 0.3s, box-shadow 0.3s, background 0.3s;
+  -webkit-app-region: no-drag;
+  z-index: 20;
+}
+
+#control-bar:hover {
+  border-color: rgba(var(--neon-rgb), 0.7);
+  background: rgba(2, 6, 10, 0.80);
+  box-shadow:
+    0 0 14px rgba(var(--neon-rgb), 0.35),
+    0 0 32px rgba(var(--neon-rgb), 0.15),
+    inset 0 0 10px rgba(var(--neon-rgb), 0.08);
+}
+
+.cb-btn {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-family: inherit;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 3px;
+  border-radius: 3px;
+  transition: color 0.15s, text-shadow 0.15s, opacity 0.15s;
+  opacity: 0.35;
+  -webkit-app-region: no-drag;
+}
+
+#control-bar:hover .cb-btn         { opacity: 0.85; color: var(--text); }
+#control-bar:hover .cb-btn:hover   { color: var(--neon); text-shadow: 0 0 8px var(--neon); opacity: 1; }
+
+/* ===================== OVERLAY PANEL (search / playlists) ===================== */
+#queue-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(4, 8, 12, 0.97);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 6px 8px;
+  z-index: 30;
+  -webkit-app-region: no-drag;
+}
+
+.panel-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px 4px;
+  border-bottom: 1px solid rgba(var(--neon-rgb), 0.1);
+  flex-shrink: 0;
+}
+
+.panel-title {
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+
+.panel-close { font-size: 22px; line-height: 1; padding: 2px 6px; opacity: 0.5; }
+.panel-close:hover { color: #ff003c; text-shadow: 0 0 8px rgba(255,0,60,0.5); opacity: 1; }
+
+#panel-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  flex: 1;
+  max-height: none;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+#panel-content::-webkit-scrollbar { display: none; }
+
+/* ===================== PANEL SEARCH BAR ===================== */
+.panel-search-bar {
+  padding: 4px 2px 6px;
+  border-bottom: 1px solid rgba(var(--neon-rgb), 0.1);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.panel-search-input {
+  width: 100% !important;
+  text-align: left !important;
+}
+
+.queue-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  opacity: 0.45;
+  transition: opacity 0.2s;
+  padding: 3px 0;
+  -webkit-app-region: no-drag;
+}
+
+.queue-item:hover { opacity: 0.9; }
+
+.queue-thumb {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #080e14;
+  flex-shrink: 0;
+  border: 1px solid rgba(var(--neon-rgb), 0.18);
+}
+
+.queue-text {
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+}
+
+.queue-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.3px;
+}
+
+.queue-artist {
+  font-size: 10px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+  letter-spacing: 0.3px;
+}
+
+/* ===================== MAIN DECK ===================== */
+.main-deck {
+  position: absolute;
+  width: 240px;
+  height: 240px;
+  top: calc(50% - 14px);
+  left: 50px;
+  transform: translateY(-50%);
+  z-index: 5;
+}
+
+/* ===================== BEAT RIPPLES ===================== */
+/*
+  Ring outer edge: r=102 + stroke/2=3 → 105px from center (110px).
+  Inset = 110 - 105 = 5px.
+*/
+.beat-ripple {
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(var(--neon-rgb), 0.5);
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* Only animate when playing; use BPM-derived --beat-duration */
+.playing .beat-ripple   { animation: rippleOut var(--beat-duration) ease-out infinite; }
+.playing .beat-ripple-2 { animation: rippleOut var(--beat-duration) ease-out var(--beat-half) infinite; }
+
+@keyframes rippleOut {
+  0%   { transform: scale(1.00); opacity: 0.45; }
+  100% { transform: scale(1.12); opacity: 0;    }
+}
+
+/* ===================== PROGRESS RING ===================== */
+.progress-ring {
+  position: absolute;
+  inset: 0;
+  width: 240px;
+  height: 240px;
+  pointer-events: none;
+  transform-origin: center;
+}
+
+.playing .progress-ring { animation: beatScale var(--beat-duration) ease-in-out infinite; }
+
+@keyframes beatScale {
+  /* Strong on beat 1 (0%) and beat 3 (50%), softer on 2 (25%) and 4 (75%) */
+  0%,  100% { transform: scale(1.000); }
+  10%, 60%  { transform: scale(1.018); }
+  20%, 70%  { transform: scale(1.000); }
+  35%, 85%  { transform: scale(1.010); }
+  45%, 95%  { transform: scale(1.000); }
+}
+
+.ring-bg {
+  fill: none;
+  stroke: rgba(var(--neon-rgb), 0.10);
+  stroke-width: 6;
+}
+
+.ring-fill {
+  fill: none;
+  stroke: var(--neon);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-dasharray: 703.72;   /* 2π × 112 */
+  stroke-dashoffset: 703.72;  /* starts empty */
+  filter: drop-shadow(0 0 4px var(--neon)) drop-shadow(0 0 10px rgba(var(--neon-rgb), 0.35));
+  transition: stroke-dashoffset 1s linear;
+}
+
+/*
+  Beat glow: strong on 1 & 3, softer on 2 & 4.
+  Uses --beat-duration so 90 BPM ≠ 160 BPM pulse speed.
+  Uses var(--neon) so energy color flows through into the glow.
+*/
+.playing .ring-fill { animation: beatGlow var(--beat-duration) ease-in-out infinite; }
+
+@keyframes beatGlow {
+  0%   { filter: drop-shadow(0 0 5px var(--neon)) drop-shadow(0 0 8px rgba(var(--neon-rgb), 0.75)); }
+  10%  { filter: drop-shadow(0 0 2px var(--neon)) drop-shadow(0 0 4px rgba(var(--neon-rgb), 0.25)); }
+  25%  { filter: drop-shadow(0 0 4px var(--neon)) drop-shadow(0 0 6px rgba(var(--neon-rgb), 0.50)); }
+  35%  { filter: drop-shadow(0 0 2px var(--neon)) drop-shadow(0 0 4px rgba(var(--neon-rgb), 0.25)); }
+  50%  { filter: drop-shadow(0 0 5px var(--neon)) drop-shadow(0 0 8px rgba(var(--neon-rgb), 0.75)); }
+  60%  { filter: drop-shadow(0 0 2px var(--neon)) drop-shadow(0 0 4px rgba(var(--neon-rgb), 0.25)); }
+  75%  { filter: drop-shadow(0 0 4px var(--neon)) drop-shadow(0 0 6px rgba(var(--neon-rgb), 0.50)); }
+  85%  { filter: drop-shadow(0 0 2px var(--neon)) drop-shadow(0 0 4px rgba(var(--neon-rgb), 0.25)); }
+  100% { filter: drop-shadow(0 0 5px var(--neon)) drop-shadow(0 0 8px rgba(var(--neon-rgb), 0.75)); }
+}
+
+/* ===================== RING CLICK OVERLAY ===================== */
+/*
+  Transparent full-size div sitting between the SVG and art-wrapper.
+  Since art-wrapper (180px circle, later in DOM = on top) handles center
+  clicks, this overlay only receives events in the annular ring zone.
+  JS double-checks the distance to guard the corners.
+*/
+.ring-click-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  cursor: crosshair;
+  -webkit-app-region: no-drag;
+  /* No background — HTML divs receive pointer events regardless */
+}
+
+/* ===================== ART WRAPPER ===================== */
+/*
+  Inner disc: 200px diameter — fits inside ring inner edge (r=109 → 218px).
+  Gap between disc and ring: ~9px.
+*/
+.art-wrapper {
+  position: absolute;
+  width: 200px;
+  height: 200px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1.5px solid rgba(var(--neon-rgb), 0.20);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.85),
+    0 6px 24px rgba(0, 0, 0, 0.7),
+    0 0 20px rgba(var(--neon-rgb), 0.10);
+  -webkit-app-region: drag;
+}
+
+.playing .art-wrapper { animation: artGlow var(--beat-duration) ease-in-out infinite; }
+
+@keyframes artGlow {
+  0%,  50%  { box-shadow: 0 0 0 1px rgba(0,0,0,0.85), 0 6px 24px rgba(0,0,0,0.7), 0 0 32px rgba(var(--neon-rgb), 0.28); }
+  10%, 60%  { box-shadow: 0 0 0 1px rgba(0,0,0,0.85), 0 6px 24px rgba(0,0,0,0.7), 0 0 12px rgba(var(--neon-rgb), 0.08); }
+  25%, 75%  { box-shadow: 0 0 0 1px rgba(0,0,0,0.85), 0 6px 24px rgba(0,0,0,0.7), 0 0 20px rgba(var(--neon-rgb), 0.18); }
+  35%, 85%  { box-shadow: 0 0 0 1px rgba(0,0,0,0.85), 0 6px 24px rgba(0,0,0,0.7), 0 0 12px rgba(var(--neon-rgb), 0.08); }
+}
+
+.now-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #080e14;
+  display: block;
+}
+
+/* Scan lines — subtle CRT texture over the album art */
+.art-wrapper::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 3px,
+    rgba(0, 0, 0, 0.09) 3px,
+    rgba(0, 0, 0, 0.09) 4px
+  );
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* Track-change neon flash */
+@keyframes trackFlash {
+  0%   { box-shadow: 0 0 0 1px rgba(0,0,0,0.85), 0 6px 24px rgba(0,0,0,0.7), 0 0 0px  rgba(var(--neon-rgb), 0); }
+  20%  { box-shadow: 0 0 0 1px rgba(0,0,0,0.85), 0 6px 24px rgba(0,0,0,0.7), 0 0 55px rgba(var(--neon-rgb), 0.55); }
+  100% { box-shadow: 0 0 0 1px rgba(0,0,0,0.85), 0 6px 24px rgba(0,0,0,0.7), 0 0 20px rgba(var(--neon-rgb), 0.10); }
+}
+
+.art-wrapper.track-change { animation: trackFlash 1s ease-out forwards; }
+
+/* ===================== BOTTOM OVERLAY (info + controls) ===================== */
+.art-bottom {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 86px;
+  background: linear-gradient(to bottom, transparent, rgba(0, 4, 10, 0.94) 32%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 12px 8px;
+  gap: 2px;
+}
+
+.now-title {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--neon);
+  text-shadow: 0 0 6px rgba(var(--neon-rgb), 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 148px;
+  text-align: center;
+}
+
+@keyframes titleSlide {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.now-title.new-track  { animation: titleSlide 0.4s ease-out; }
+.now-artist.new-track { animation: titleSlide 0.4s ease-out 0.06s both; }
+
+.now-artist {
+  font-size: 8.5px;
+  color: var(--text);
+  opacity: 0.65;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 148px;
+  text-align: center;
+}
+
+/* ===================== PLAYBACK CONTROLS ===================== */
+.player-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 3px 0 2px;
+  -webkit-app-region: no-drag;
+}
+
+.play-btn {
+  background: none;
+  border: none;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 3px;
+  transition: color 0.15s, text-shadow 0.15s;
+  pointer-events: auto;
+  opacity: 0.75;
+  -webkit-app-region: no-drag;
+}
+
+.play-btn:hover {
+  color: var(--neon);
+  text-shadow: 0 0 8px var(--neon);
+  opacity: 1;
+}
+
+.play-main {
+  font-size: 15px;
+  opacity: 0.9;
+}
+
+/* ===================== TIME ROW ===================== */
+.time-row {
+  display: flex;
+  justify-content: space-between;
+  width: 130px;
+  font-size: 7.5px;
+  color: var(--text-dim);
+  letter-spacing: 0.8px;
+}
+
+/* ===================== VOLUME TOAST ===================== */
+.volume-toast {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--neon);
+  text-shadow: 0 0 10px var(--neon);
+  pointer-events: none;
+  z-index: 10;
+  opacity: 1;
+  transition: opacity 0.4s;
+}
+
+.volume-toast.fade { opacity: 0; }
+
+/* ===================== SEARCH ===================== */
+.search-btn {
+  font-size: 15px;
+  opacity: 0.45;
+  padding: 2px 3px;
+}
+
+.search-btn:hover { opacity: 1; }
+
+/* When search is active, hide normal content */
+.art-bottom.search-active .now-title,
+.art-bottom.search-active .now-artist,
+.art-bottom.search-active .player-controls,
+.art-bottom.search-active .like-btn,
+.art-bottom.search-active .time-row { display: none; }
+
+.search-mode {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 8px 0 4px;
+  -webkit-app-region: no-drag;
+}
+
+/* art-bottom is flex-column justify-end; search-mode needs to grow to center */
+.art-bottom.search-active {
+  justify-content: center;
+  background: rgba(0, 4, 10, 0.88);
+}
+
+.search-input {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(var(--neon-rgb), 0.45);
+  color: var(--neon);
+  font-family: inherit;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  width: 130px;
+  text-align: center;
+  outline: none;
+  padding: 3px 4px;
+  caret-color: var(--neon);
+  text-shadow: 0 0 6px rgba(var(--neon-rgb), 0.5);
+  -webkit-app-region: no-drag;
+}
+
+.search-input::placeholder {
+  color: var(--text-dim);
+  letter-spacing: 1px;
+}
+
+.search-input:disabled { opacity: 0.5; }
+.search-input.confirming { opacity: 1; border-bottom-color: var(--neon); }
+.search-input.confirming::placeholder { color: var(--neon); opacity: 1; }
+
+/* Active state for playlist/search toggle */
+.cb-btn.active {
+  color: var(--neon);
+  text-shadow: 0 0 8px var(--neon);
+  opacity: 1;
+}
+
+.playlist-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  opacity: 0.45;
+  transition: opacity 0.2s;
+  padding: 3px 0;
+  -webkit-app-region: no-drag;
+}
+
+.playlist-item:hover { opacity: 0.9; }
+
+.playlist-thumb {
+  width: 28px;
+  height: 28px;
+  border-radius: 3px;
+  object-fit: cover;
+  background: #080e14;
+  flex-shrink: 0;
+  border: 1px solid rgba(var(--neon-rgb), 0.18);
+}
+
+.playlist-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.3px;
+}
+
+.playlist-count {
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-top: 2px;
+  letter-spacing: 0.3px;
+}
+
+.playlist-msg {
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: 0.5px;
+  padding: 4px 0;
+  opacity: 0.7;
+  text-align: center;
+}
+
+.liked-songs-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 3px;
+  background: rgba(var(--neon-rgb), 0.12);
+  border: 1px solid rgba(var(--neon-rgb), 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: var(--neon);
+  flex-shrink: 0;
+}
+
+.liked-songs-item { border-bottom: 1px solid rgba(var(--neon-rgb), 0.08); padding-bottom: 6px; margin-bottom: 2px; }
+
+.playlist-reconnect-btn {
+  margin-top: 8px;
+  background: transparent;
+  border: 1px solid var(--neon);
+  color: var(--neon);
+  font-family: inherit;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  padding: 5px 10px;
+  border-radius: 3px;
+  cursor: pointer;
+  text-shadow: 0 0 6px var(--neon);
+  box-shadow: 0 0 8px var(--neon-glow);
+  transition: all 0.2s;
+  -webkit-app-region: no-drag;
+}
+
+.playlist-reconnect-btn:hover  { background: rgba(var(--neon-rgb), 0.1); }
+.playlist-reconnect-btn:disabled { opacity: 0.4; cursor: default; }
+
+/* ===================== KARAOKE BTN ===================== */
+.karaoke-btn {
+  font-size: 13px;
+  opacity: 0.45;
+}
+.karaoke-btn:hover { opacity: 1; }
+.karaoke-btn.active {
+  color: var(--neon);
+  text-shadow: 0 0 8px var(--neon);
+  opacity: 1;
+}
+
+/* ===================== KARAOKE MODE ===================== */
+/* Overlay lives inside art-wrapper — clipped to the circle by overflow:hidden */
+#karaoke-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(2, 4, 8, 0.90);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  -webkit-app-region: drag;
+}
+
+#lyrics-display {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0 22px;
+  pointer-events: none;
+}
+
+.lyric-line.current {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--neon);
+  text-shadow: 0 0 8px var(--neon), 0 0 20px rgba(var(--neon-rgb), 0.5);
+  text-align: center;
+  letter-spacing: 0.6px;
+  line-height: 1.5;
+  white-space: normal;
+  word-break: break-word;
+  max-width: 136px;
+  transition: opacity 0.3s ease;
+}
+
+.lyric-line.next {
+  font-size: 9px;
+  font-weight: 400;
+  color: var(--text-dim);
+  text-align: center;
+  letter-spacing: 0.4px;
+  line-height: 1.4;
+  white-space: normal;
+  word-break: break-word;
+  max-width: 130px;
+  opacity: 0.35;
+  transition: opacity 0.3s ease;
+}
+
+.karaoke-hint {
+  position: absolute;
+  bottom: 10px;
+  font-size: 7px;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+  opacity: 0.3;
+  pointer-events: none;
+}
